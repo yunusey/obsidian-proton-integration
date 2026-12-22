@@ -48,6 +48,11 @@ export function formatProtonDriveNodeUrl(nodeUid: string): string {
 	return `proton-drive:///${encodeURIComponent(nodeUid)}`;
 }
 
+/** The markdown inserted into notes to embed a node. */
+export function formatProtonDriveEmbed(nodeUid: string): string {
+	return `![](${formatProtonDriveNodeUrl(nodeUid)})`;
+}
+
 export function parseProtonDriveUrl(url: string): ParsedProtonDriveUrl | null {
 	let parsed: URL;
 	try {

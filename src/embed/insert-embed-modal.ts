@@ -1,7 +1,7 @@
 import { App, Modal, Notice, Setting } from 'obsidian';
 
 import { parseNodeUid } from '../proton/node-uid';
-import { formatProtonDriveNodeUrl } from '../proton/url-parser';
+import { formatProtonDriveEmbed } from '../proton/url-parser';
 
 export class InsertProtonEmbedModal extends Modal {
 	private nodeUid = '';
@@ -64,8 +64,7 @@ export class InsertProtonEmbedModal extends Modal {
 			return;
 		}
 
-		const url = formatProtonDriveNodeUrl(this.nodeUid);
-		this.onSubmit(`![](${url})`);
+		this.onSubmit(formatProtonDriveEmbed(this.nodeUid));
 		this.close();
 	}
 }

@@ -69,3 +69,177 @@
 	overflow: auto;
 	padding: 0.25em 0;
 }
+
+.proton-drive-browser {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+}
+
+.proton-drive-browser-nav {
+	display: flex;
+	align-items: center;
+	gap: 0.25em;
+}
+
+.proton-drive-browser-nav .clickable-icon.is-disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.proton-drive-browser-crumbs {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: var(--font-ui-small);
+}
+
+.proton-drive-browser-crumb {
+	cursor: pointer;
+	color: var(--text-muted);
+}
+
+.proton-drive-browser-crumb:hover {
+	color: var(--text-normal);
+}
+
+.proton-drive-browser-crumb.is-current {
+	cursor: default;
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+}
+
+.proton-drive-browser-sep {
+	margin: 0 0.35em;
+	color: var(--text-faint);
+}
+
+.proton-drive-browser-filter {
+	width: 100%;
+}
+
+.proton-drive-browser-status {
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.proton-drive-browser-status:empty {
+	display: none;
+}
+
+.proton-drive-browser-error {
+	color: var(--text-error);
+}
+
+.proton-drive-browser-list {
+	display: flex;
+	flex-direction: column;
+}
+
+.proton-drive-browser-row {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	padding: 0.3em 0.4em;
+	border-radius: var(--radius-s);
+	cursor: pointer;
+	font-size: var(--font-ui-small);
+	/* Long-press opens the preview, not text selection or the system menu. */
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.proton-drive-browser-row:hover,
+.proton-drive-browser-row:focus-visible {
+	background: var(--background-modifier-hover);
+}
+
+.proton-drive-browser-row.is-disabled {
+	cursor: default;
+	color: var(--text-faint);
+}
+
+.proton-drive-browser-row.is-disabled:hover {
+	background: none;
+}
+
+.proton-drive-browser-icon {
+	display: flex;
+	color: var(--icon-color);
+}
+
+.proton-drive-browser-icon svg {
+	width: var(--icon-s);
+	height: var(--icon-s);
+}
+
+.proton-drive-browser-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.proton-drive-browser-meta {
+	flex-shrink: 0;
+	color: var(--text-faint);
+	font-size: var(--font-ui-smaller);
+}
+
+.proton-drive-browser-footer {
+	margin-top: 0.5em;
+	font-size: var(--font-ui-small);
+}
+
+.proton-drive-preview {
+	position: fixed;
+	z-index: var(--layer-popover);
+	width: 260px;
+	max-width: calc(100vw - 16px);
+	padding: 0.5em;
+	background: var(--background-primary);
+	border: var(--border-width) solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-s);
+	pointer-events: none;
+}
+
+.proton-drive-preview-media {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 80px;
+	max-height: 260px;
+	overflow: hidden;
+	border-radius: var(--radius-s);
+	background: var(--background-secondary);
+}
+
+.proton-drive-preview-media img {
+	display: block;
+	max-width: 100%;
+	max-height: 260px;
+	object-fit: contain;
+}
+
+.proton-drive-preview-placeholder {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+.proton-drive-preview-name {
+	margin-top: 0.4em;
+	font-size: var(--font-ui-small);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.proton-drive-preview-meta {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}

@@ -1,6 +1,6 @@
 import '@protontech/crypto/polyfill';
 
-import { Modal, Notice, Plugin } from 'obsidian';
+import { MarkdownView, Modal, Notice, Platform, Plugin } from 'obsidian';
 
 import {
 	clearPersistedCredentials,
@@ -8,7 +8,12 @@ import {
 	getOrCreateClientUid,
 } from './plugin-storage';
 import { registerProtonDriveEmbedProcessor } from './embed/proton-embed';
+import {
+	DriveBrowserView,
+	VIEW_TYPE_PROTON_DRIVE_BROWSER,
+} from './embed/drive-browser-view';
 import { InsertProtonEmbedModal } from './embed/insert-embed-modal';
+import { insertEmbedOnOwnLine } from './embed/insert-embed';
 import { ProtonEmbedResolver } from './proton/embed/resolver';
 import { DriveService } from './proton/drive-service';
 import { DEFAULT_SETTINGS, PluginSettings, ProtonSettingTab } from './settings';
@@ -69,12 +74,39 @@ export default class ObsidianProtonPlugin extends Plugin {
 			},
 		});
 
+		this.registerView(
+			VIEW_TYPE_PROTON_DRIVE_BROWSER,
+			(leaf) =>
+				new DriveBrowserView(leaf, this.driveService, {
+					signIn: () => void this.signInToProtonDrive(),
+					insertMarkdown: (markdown) =>
+						this.insertIntoRecentNote(markdown),
+					pasteNodeUid: () => {
+						new InsertProtonEmbedModal(this.app, (markdown) =>
+							this.insertIntoRecentNote(markdown),
+						).open();
+					},
+				}),
+		);
+
+		this.addRibbonIcon('cloud', 'Open proton drive browser', () => {
+			void this.openDriveBrowser();
+		});
+
+		this.addCommand({
+			id: 'open-proton-drive-browser',
+			name: 'Open proton drive browser',
+			callback: () => {
+				void this.openDriveBrowser();
+			},
+		});
+
 		this.addCommand({
 			id: 'insert-proton-drive-embed',
 			name: 'Insert proton drive embed from node UID',
 			editorCallback: (editor) => {
 				new InsertProtonEmbedModal(this.app, (markdown) => {
-					editor.replaceSelection(markdown);
+					insertEmbedOnOwnLine(editor, markdown);
 				}).open();
 			},
 		});
@@ -98,6 +130,38 @@ export default class ObsidianProtonPlugin extends Plugin {
 
 	async saveSettings() {
 		await this.saveData(this.settings);
+	}
+
+	async openDriveBrowser(): Promise<void> {
+		await this.app.workspace.ensureSideLeaf(
+			VIEW_TYPE_PROTON_DRIVE_BROWSER,
+			'right',
+			{ active: true, reveal: true },
+		);
+	}
+
+	/**
+	 * Inserts at the cursor of the most recently used note. Clicking in the
+	 * browser panel makes the panel the active view, so the active editor
+	 * can't be used directly.
+	 */
+	private insertIntoRecentNote(markdown: string): void {
+		const leaf = this.app.workspace.getMostRecentLeaf();
+		const view = leaf?.view;
+		if (!leaf || !(view instanceof MarkdownView)) {
+			new Notice('Open a note to insert the file into');
+			return;
+		}
+		if (view.getMode() !== 'source') {
+			new Notice('Switch the note to editing mode to insert the file');
+			return;
+		}
+
+		insertEmbedOnOwnLine(view.editor, markdown);
+		if (Platform.isMobile) {
+			this.app.workspace.rightSplit.collapse();
+		}
+		this.app.workspace.setActiveLeaf(leaf, { focus: true });
 	}
 
 	async signInToProtonDrive(): Promise<void> {
