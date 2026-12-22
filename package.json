@@ -30,7 +30,7 @@
 		"typescript-eslint": "^8.59.1"
 	},
 	"dependencies": {
-		"@protontech/crypto": "^2.0.1",
-		"@protontech/drive-sdk": "^0.17.3"
+		"@protontech/crypto": "^2.2.0",
+		"@protontech/drive-sdk": "^0.25.0"
 	}
 }
