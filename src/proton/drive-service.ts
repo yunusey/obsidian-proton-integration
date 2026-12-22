@@ -13,7 +13,7 @@ import { parseNodeUid } from './node-uid';
 
 type NodeAccessClient = Pick<
 	ProtonDriveClient | ProtonDrivePhotosClient,
-	'getNode' | 'getFileDownloader'
+	'getNode' | 'getFileDownloader' | 'iterateThumbnails'
 >;
 
 export class DriveService {

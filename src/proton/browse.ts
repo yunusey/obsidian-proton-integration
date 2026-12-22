@@ -4,6 +4,7 @@ import {
 	ProtonDriveClient,
 	ThumbnailType,
 } from '@protontech/drive-sdk';
+import { ProtonDrivePhotosClient } from '@protontech/drive-sdk/dist/protonDrivePhotosClient';
 
 import { downloadFileToArrayBuffer } from './embed/download';
 import {
@@ -32,10 +33,23 @@ export type BrowseFolder = {
 	name: string;
 };
 
+export type PhotoTimelineItem = {
+	uid: string;
+	captureTime: Date;
+};
+
+/** Either client can download thumbnails and files for its own nodes. */
+export type FileClient = Pick<
+	ProtonDriveClient | ProtonDrivePhotosClient,
+	'iterateThumbnails' | 'getFileDownloader'
+>;
+
 /** Matches the SDK's internal node batch size, so each chunk is one request. */
 const CHUNK_SIZE = 30;
 /** Node chunks loaded in parallel while the UID listing keeps paging. */
 const MAX_CHUNKS_IN_FLIGHT = 4;
+/** Timeline items handed to the UI at once while the timeline streams in. */
+const TIMELINE_BATCH_SIZE = 200;
 
 export async function getMyFilesRoot(
 	client: ProtonDriveClient,
@@ -130,7 +144,7 @@ let thumbnailQueue: Promise<unknown> = Promise.resolve();
  * none; that and any download error both return `undefined`.
  */
 export function getThumbnail(
-	client: ProtonDriveClient,
+	client: FileClient,
 	nodeUid: string,
 ): Promise<Uint8Array<ArrayBuffer> | undefined> {
 	const request = thumbnailQueue.then(async () => {
@@ -154,7 +168,7 @@ export function getThumbnail(
 
 /** Downloads a whole file, for previewing images that have no thumbnail. */
 export async function downloadFile(
-	client: ProtonDriveClient,
+	client: FileClient,
 	entry: BrowseEntry,
 	maxBytes: number,
 ): Promise<Blob> {
@@ -165,6 +179,87 @@ export async function downloadFile(
 			? undefined
 			: mimeTypeForEmbed(entry.kind, entry.mediaType, entry.name);
 	return new Blob([data], { type: type ?? 'application/octet-stream' });
+}
+
+/**
+ * Downloads the thumbnails of several files, calling `onThumbnail` for each
+ * one as it arrives. Files without a thumbnail are skipped. Shares the queue
+ * with `getThumbnail`.
+ */
+export function getThumbnails(
+	client: FileClient,
+	nodeUids: string[],
+	onThumbnail: (nodeUid: string, data: Uint8Array<ArrayBuffer>) => void,
+	signal?: AbortSignal,
+): Promise<void> {
+	const wanted = new Set(nodeUids);
+	const request = thumbnailQueue.then(async () => {
+		if (signal?.aborted) {
+			return;
+		}
+		try {
+			for await (const result of client.iterateThumbnails(
+				nodeUids,
+				ThumbnailType.Type1,
+				signal,
+			)) {
+				if (result.ok && wanted.delete(result.nodeUid)) {
+					onThumbnail(result.nodeUid, result.thumbnail);
+				}
+			}
+		} catch (error) {
+			if (!signal?.aborted) {
+				console.warn('Proton Drive: thumbnail download failed', error);
+			}
+		}
+	});
+	thumbnailQueue = request;
+	return request;
+}
+
+/**
+ * Streams the photo timeline, newest first, in batches. Only UIDs and capture
+ * times are listed; details are loaded per batch with `loadPhotoEntries` as
+ * photos come into view.
+ */
+export async function listPhotoTimeline(
+	client: ProtonDrivePhotosClient,
+	onItems: (items: PhotoTimelineItem[]) => void,
+	signal: AbortSignal,
+): Promise<void> {
+	let batch: PhotoTimelineItem[] = [];
+	for await (const item of client.iterateTimeline(signal)) {
+		if (signal.aborted) {
+			return;
+		}
+		batch.push({ uid: item.nodeUid, captureTime: item.captureTime });
+		if (batch.length >= TIMELINE_BATCH_SIZE) {
+			onItems(batch);
+			batch = [];
+		}
+	}
+	if (batch.length > 0 && !signal.aborted) {
+		onItems(batch);
+	}
+}
+
+export async function loadPhotoEntries(
+	client: ProtonDrivePhotosClient,
+	nodeUids: string[],
+	signal: AbortSignal,
+): Promise<BrowseEntry[]> {
+	const entries: BrowseEntry[] = [];
+	for await (const node of client.iterateNodes(nodeUids, signal)) {
+		if ('missingUid' in node || node.trashTime) {
+			continue;
+		}
+		const entry = toBrowseEntry(node);
+		if (node.photo?.captureTime) {
+			entry.modified = node.photo.captureTime;
+		}
+		entries.push(entry);
+	}
+	return entries;
 }
 
 function toBrowseEntry(node: NodeEntity): BrowseEntry {

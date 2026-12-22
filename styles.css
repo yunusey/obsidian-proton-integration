@@ -243,3 +243,119 @@
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
 }
+
+.proton-drive-browser-tabs {
+	display: flex;
+	gap: 0.25em;
+	padding: 2px;
+	border-radius: var(--radius-m);
+	background: var(--background-secondary);
+}
+
+.proton-drive-browser-tabs button {
+	flex: 1;
+	box-shadow: none;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+}
+
+.proton-drive-browser-tabs button.is-active {
+	background: var(--background-primary);
+	color: var(--text-normal);
+	box-shadow: var(--shadow-s);
+}
+
+.proton-drive-browser-pane {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+}
+
+.proton-photos-month {
+	position: sticky;
+	top: calc(-1 * var(--size-4-3));
+	z-index: 1;
+	padding: 0.4em 0.1em 0.3em;
+	background: var(--background-primary);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-semibold);
+}
+
+.proton-photos-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+	gap: 3px;
+	margin-bottom: 0.5em;
+}
+
+.proton-photos-tile {
+	position: relative;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var(--radius-s);
+	background: var(--background-secondary);
+	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.proton-photos-tile.is-loading {
+	animation: proton-photos-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes proton-photos-pulse {
+	50% {
+		opacity: 0.6;
+	}
+}
+
+.proton-photos-placeholder {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--text-faint);
+}
+
+.proton-photos-tile img {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	pointer-events: none;
+}
+
+.proton-photos-tile:hover img,
+.proton-photos-tile:focus-visible img {
+	opacity: 0.85;
+}
+
+.proton-photos-tile:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: -2px;
+}
+
+.proton-photos-tile.is-disabled {
+	cursor: default;
+	opacity: 0.4;
+}
+
+.proton-photos-badge {
+	position: absolute;
+	z-index: 1;
+	right: 4px;
+	bottom: 4px;
+	display: flex;
+	padding: 2px;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, 0.55);
+	color: white;
+	--icon-size: 12px;
+}
+
+.proton-photos-sentinel {
+	height: 1px;
+}

@@ -1,6 +1,9 @@
-import { ProtonDriveClient } from '@protontech/drive-sdk';
-
-import { BrowseEntry, downloadFile, getThumbnail } from '../proton/browse';
+import {
+	BrowseEntry,
+	downloadFile,
+	FileClient,
+	getThumbnail,
+} from '../proton/browse';
 
 /** How long the pointer must rest on a row before the preview opens. */
 const HOVER_DELAY_MS = 350;
@@ -31,8 +34,16 @@ export class DrivePreview {
 	private suppressClick = false;
 
 	constructor(
-		private readonly getClient: () => Promise<ProtonDriveClient>,
+		/** My files and Photos live on different volumes with their own client. */
+		private readonly getClient: (entry: BrowseEntry) => Promise<FileClient>,
 		private readonly formatMeta: (entry: BrowseEntry) => string,
+		/**
+		 * A thumbnail already loaded elsewhere (the photo grid). It stays owned
+		 * by its loader, so it's used as is and never cached or revoked here.
+		 */
+		private readonly findLoadedThumbnail: (
+			uid: string,
+		) => string | undefined = () => undefined,
 	) {}
 
 	/** Wires hover and long-press handling onto a file row. */
@@ -198,6 +209,10 @@ export class DrivePreview {
 
 	private getPreviewUrl(entry: BrowseEntry): Promise<string | undefined> {
 		const uid = entry.uid;
+		const loaded = this.findLoadedThumbnail(uid);
+		if (loaded) {
+			return Promise.resolve(loaded);
+		}
 		const cached = this.cache.get(uid);
 		if (cached) {
 			// Re-insert so the most recently used entries are evicted last.
@@ -232,7 +247,7 @@ export class DrivePreview {
 	 * to see the file, and many upload tools don't create thumbnails.
 	 */
 	private async loadPreview(entry: BrowseEntry): Promise<Blob | undefined> {
-		const client = await this.getClient();
+		const client = await this.getClient(entry);
 		const thumbnail = await getThumbnail(client, entry.uid);
 		if (thumbnail) {
 			return new Blob([thumbnail], { type: 'image/jpeg' });

@@ -1,4 +1,11 @@
-import { IconName, ItemView, Platform, setIcon, WorkspaceLeaf } from 'obsidian';
+import {
+	IconName,
+	ItemView,
+	Platform,
+	setIcon,
+	ViewStateResult,
+	WorkspaceLeaf,
+} from 'obsidian';
 
 import {
 	BrowseEntry,
@@ -10,6 +17,7 @@ import {
 import { DriveService } from '../proton/drive-service';
 import { formatProtonDriveEmbed } from '../proton/url-parser';
 import { DrivePreview } from './drive-preview';
+import { PhotosTimeline } from './photos-timeline';
 
 export const VIEW_TYPE_PROTON_DRIVE_BROWSER = 'proton-drive-browser';
 
@@ -18,6 +26,8 @@ export type DriveBrowserActions = {
 	insertMarkdown: (markdown: string) => void;
 	pasteNodeUid: () => void;
 };
+
+type BrowserTab = 'files' | 'photos';
 
 const KIND_ICONS: Record<BrowseEntry['kind'], IconName> = {
 	folder: 'folder',
@@ -41,7 +51,13 @@ export class DriveBrowserView extends ItemView {
 	/** Row elements for the current folder, reused across renders. */
 	private readonly rowEls = new Map<string, HTMLElement>();
 	private readonly preview: DrivePreview;
+	private photos?: PhotosTimeline;
+	private tab: BrowserTab = 'files';
 
+	private tabsEl!: HTMLElement;
+	private tabButtons!: Record<BrowserTab, HTMLElement>;
+	private filesPane!: HTMLElement;
+	private photosPane!: HTMLElement;
 	private navEl!: HTMLElement;
 	private statusEl!: HTMLElement;
 	private listEl!: HTMLElement;
@@ -54,8 +70,9 @@ export class DriveBrowserView extends ItemView {
 	) {
 		super(leaf);
 		this.preview = new DrivePreview(
-			() => this.driveService.getClient(),
+			(entry) => this.driveService.getClientForNodeUid(entry.uid),
 			formatMeta,
+			(uid) => this.photos?.getLoadedThumbnail(uid),
 		);
 	}
 
@@ -71,12 +88,51 @@ export class DriveBrowserView extends ItemView {
 		return 'cloud';
 	}
 
+	/** Remembers the open tab across restarts. */
+	getState(): Record<string, unknown> {
+		return { tab: this.tab };
+	}
+
+	async setState(state: unknown, result: ViewStateResult): Promise<void> {
+		const tab = (state as { tab?: unknown } | null)?.tab;
+		if (tab === 'files' || tab === 'photos') {
+			this.tab = tab;
+			if (this.tabsEl) {
+				this.showTab(tab);
+			}
+		}
+		await super.setState(state, result);
+	}
+
 	onOpen(): Promise<void> {
 		this.contentEl.empty();
 		this.contentEl.addClass('proton-drive-browser');
 
-		this.navEl = this.contentEl.createDiv('proton-drive-browser-nav');
-		this.filterInput = this.contentEl.createEl('input', {
+		this.tabsEl = this.contentEl.createDiv('proton-drive-browser-tabs');
+		const makeTab = (tab: BrowserTab, label: string) => {
+			const button = this.tabsEl.createEl('button', { text: label });
+			button.addEventListener('click', () => {
+				this.showTab(tab);
+				this.app.workspace.requestSaveLayout();
+			});
+			return button;
+		};
+		this.tabButtons = {
+			files: makeTab('files', 'My files'),
+			photos: makeTab('photos', 'Photos'),
+		};
+
+		this.filesPane = this.contentEl.createDiv('proton-drive-browser-pane');
+		this.photosPane = this.contentEl.createDiv('proton-drive-browser-pane');
+		this.photos = new PhotosTimeline(this.photosPane, {
+			getClient: () => this.driveService.getPhotosClient(),
+			scrollEl: this.contentEl,
+			insertMarkdown: (markdown) => this.actions.insertMarkdown(markdown),
+			preview: this.preview,
+		});
+
+		this.navEl = this.filesPane.createDiv('proton-drive-browser-nav');
+		this.filterInput = this.filesPane.createEl('input', {
 			type: 'search',
 			cls: 'proton-drive-browser-filter',
 			placeholder: 'Filter this folder',
@@ -86,9 +142,12 @@ export class DriveBrowserView extends ItemView {
 			this.renderList();
 			this.renderStatus();
 		});
-		this.statusEl = this.contentEl.createDiv('proton-drive-browser-status');
-		this.listEl = this.contentEl.createDiv('proton-drive-browser-list');
-		this.registerDomEvent(this.listEl, 'scroll', () => this.preview.hide());
+		this.statusEl = this.filesPane.createDiv('proton-drive-browser-status');
+		this.listEl = this.filesPane.createDiv('proton-drive-browser-list');
+		// The whole view scrolls, not the list.
+		this.registerDomEvent(this.contentEl, 'scroll', () =>
+			this.preview.hide(),
+		);
 
 		const footer = this.contentEl.createDiv('proton-drive-browser-footer');
 		footer
@@ -113,6 +172,7 @@ export class DriveBrowserView extends ItemView {
 
 	onClose(): Promise<void> {
 		this.loadController?.abort();
+		this.photos?.destroy();
 		this.preview.clear();
 		return Promise.resolve();
 	}
@@ -125,7 +185,26 @@ export class DriveBrowserView extends ItemView {
 		this.error = undefined;
 		this.loading = false;
 		this.clearRows();
+		this.photos?.reset();
 		this.preview.clear();
+	}
+
+	private showTab(tab: BrowserTab): void {
+		this.tab = tab;
+		if (!this.driveService.isLoggedIn()) {
+			// The sign-in prompt lives in the My files pane; just remember the
+			// tab for when the user signs in.
+			return;
+		}
+		this.preview.hide();
+		this.filesPane.toggle(tab === 'files');
+		this.photosPane.toggle(tab === 'photos');
+		for (const [name, button] of Object.entries(this.tabButtons)) {
+			button.toggleClass('is-active', name === tab);
+		}
+		if (tab === 'photos') {
+			this.photos?.show();
+		}
 	}
 
 	private clearRows(): void {
@@ -140,6 +219,8 @@ export class DriveBrowserView extends ItemView {
 			return;
 		}
 
+		this.tabsEl.show();
+		this.showTab(this.tab);
 		this.filterInput.show();
 		try {
 			const client = await this.driveService.getClient();
@@ -235,6 +316,10 @@ export class DriveBrowserView extends ItemView {
 	}
 
 	private renderSignedOut(): void {
+		// Signing in happens from the My files pane; hide the tabs until then.
+		this.tabsEl.hide();
+		this.filesPane.show();
+		this.photosPane.hide();
 		this.navEl.empty();
 		this.filterInput.hide();
 		this.clearRows();
