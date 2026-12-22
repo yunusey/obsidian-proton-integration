@@ -9,6 +9,7 @@
 		"noFallthroughCasesInSwitch": true,
 		"noUncheckedIndexedAccess": true,
 		"moduleResolution": "bundler",
+		"resolveJsonModule": true,
 		"paths": {
 			"@protontech/crypto": ["./src/types/protontech-crypto.d.ts"],
 			"@protontech/crypto/*": ["./src/types/protontech-crypto.d.ts"]

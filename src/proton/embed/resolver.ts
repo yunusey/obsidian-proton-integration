@@ -56,7 +56,7 @@ type FileAccessClient = Pick<
 >;
 
 type PublicLinkClient = Awaited<
-	ReturnType<ProtonDriveClient['experimental']['authPublicLink']>
+	ReturnType<ProtonDriveClient['experimental']['authURLAccess']>
 >;
 
 export class ProtonEmbedResolver {
@@ -258,7 +258,7 @@ export class ProtonEmbedResolver {
 				authClient,
 				parsed.originalUrl,
 			);
-			const linkInfo = await authClient.experimental.getPublicLinkInfo(
+			const linkInfo = await authClient.experimental.getURLAccessInfo(
 				parsed.originalUrl,
 			);
 
@@ -289,7 +289,7 @@ export class ProtonEmbedResolver {
 			return existing;
 		}
 
-		const publicClient = await authClient.experimental.authPublicLink(
+		const publicClient = await authClient.experimental.authURLAccess(
 			url,
 			undefined,
 			true,
